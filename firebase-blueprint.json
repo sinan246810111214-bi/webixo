@@ -1,0 +1,299 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated Webixo platform user account and subscription plan",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "plan": {
+          "type": "string",
+          "enum": ["free", "pro"]
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "plan", "role", "createdAt", "updatedAt"]
+    },
+    "Site": {
+      "title": "Site",
+      "description": "Multi-tenant published or draft Webixo website document",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60,
+          "pattern": "^[a-z0-9][a-z0-9\\-]{0,58}[a-z0-9]$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60,
+          "pattern": "^[a-z0-9][a-z0-9\\-]{0,58}[a-z0-9]$"
+        },
+        "template": {
+          "type": "string",
+          "enum": ["portfolio", "business", "ecommerce"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "published", "suspended"]
+        },
+        "plan": {
+          "type": "string",
+          "enum": ["free", "pro"]
+        },
+        "customDomain": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "theme": {
+          "type": "object",
+          "description": "Custom visual theme configuration (mode, accent, custom colors, card/button/logo shapes, heading/body fonts)"
+        },
+        "seo": {
+          "type": "object",
+          "description": "SEO metadata (metaTitle, metaDescription, faviconText)"
+        },
+        "profile": {
+          "type": "object",
+          "description": "Site logo, header, bio, contact, and location details"
+        },
+        "items": {
+          "type": "array",
+          "description": "Bounded list (max 24) of portfolio projects, business services, or e-commerce products"
+        },
+        "testimonials": {
+          "type": "array",
+          "description": "Bounded list (max 10) of client quotes for business sites"
+        },
+        "pageViews": {
+          "type": "number"
+        },
+        "whatsappClicks": {
+          "type": "number"
+        },
+        "wordCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "ownerName",
+        "slug",
+        "template",
+        "status",
+        "plan",
+        "customDomain",
+        "theme",
+        "seo",
+        "profile",
+        "items",
+        "testimonials",
+        "pageViews",
+        "whatsappClicks",
+        "wordCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Enquiry": {
+      "title": "Enquiry",
+      "description": "Lead or contact submission for a specific published site",
+      "type": "object",
+      "properties": {
+        "siteId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60,
+          "pattern": "^[a-z0-9][a-z0-9\\-]{0,58}[a-z0-9]$"
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "senderEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "message": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 2000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "replied", "archived"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["siteId", "senderName", "senderEmail", "message", "status", "createdAt", "updatedAt"]
+    },
+    "PlatformConfig": {
+      "title": "PlatformConfig",
+      "description": "Global footer backlink engine and dashboard promo settings managed by Super Admin",
+      "type": "object",
+      "properties": {
+        "footerPrefix": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "anchorVariations": {
+          "type": "array",
+          "description": "Bounded list (1 to 10) of rotating anchor text strings"
+        },
+        "targetUrl": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 240
+        },
+        "linkRel": {
+          "type": "string",
+          "enum": ["dofollow", "noopener"]
+        },
+        "promoEnabled": {
+          "type": "boolean"
+        },
+        "promoHeadline": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "promoBody": {
+          "type": "string",
+          "maxLength": 280
+        },
+        "promoCtaLabel": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "promoCtaUrl": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "footerPrefix",
+        "anchorVariations",
+        "targetUrl",
+        "linkRel",
+        "promoEnabled",
+        "promoHeadline",
+        "promoBody",
+        "promoCtaLabel",
+        "promoCtaUrl",
+        "updatedAt"
+      ]
+    },
+    "AdminGrant": {
+      "title": "AdminGrant",
+      "description": "Explicit super admin grant document keyed by Firebase Auth UID",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "grantedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profiles with PII isolation (owner and super admin read only)"
+    },
+    "/sites/{siteId}": {
+      "schema": { "$ref": "#/entities/Site" },
+      "description": "Multi-tenant websites indexed by subdomain slug"
+    },
+    "/sites/{siteId}/enquiries/{enquiryId}": {
+      "schema": { "$ref": "#/entities/Enquiry" },
+      "description": "Visitor contact submissions scoped to a parent site"
+    },
+    "/platformConfig/{configId}": {
+      "schema": { "$ref": "#/entities/PlatformConfig" },
+      "description": "Global footer backlink and subtle dashboard promo configuration (doc ID: global)"
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminGrant" },
+      "description": "Super admin role allowlist documents"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Webixo",
+  "description": "Multi-tenant minimal website builder for portfolios, local businesses, and WhatsApp e-commerce by Oxixo Marketing Team.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,403 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSlug(slug) {
+      return slug is string && slug.size() >= 2 && slug.size() <= 60 && slug.matches('^[a-z0-9][a-z0-9\\-]{0,58}[a-z0-9]$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'dm8115589@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // Validation Blueprints
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'plan', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'plan', 'role', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isValidString(data.displayName, 1, 100)
+        && isValidString(data.email, 3, 160)
+        && (!('photoURL' in data) || isValidString(data.photoURL, 0, 500))
+        && data.plan in ['free', 'pro']
+        && data.role in ['user', 'admin']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTheme(theme) {
+      return theme is map
+        && theme.keys().hasAll(['mode', 'accent', 'font'])
+        && theme.keys().hasOnly([
+          'mode', 'accent', 'font', 'headingFont', 'bodyFont',
+          'bgColor', 'surfaceColor', 'textColor', 'borderColor',
+          'cardRadius', 'buttonRadius', 'logoShape', 'logoSize',
+          'gridColumns', 'heroLayout', 'heroAspect', 'heroFit', 'heroFocal',
+          'scrollAnimation'
+        ])
+        && theme.mode in ['light', 'warm', 'emerald', 'obsidian', 'slate', 'champagne', 'navy', 'terracotta', 'crimson', 'dark', 'custom']
+        && isValidString(theme.accent, 4, 20)
+        && theme.font in ['sans', 'serif']
+        && (!('headingFont' in theme) || isValidString(theme.headingFont, 2, 40))
+        && (!('bodyFont' in theme) || isValidString(theme.bodyFont, 2, 40))
+        && (!('bgColor' in theme) || isValidString(theme.bgColor, 4, 20))
+        && (!('surfaceColor' in theme) || isValidString(theme.surfaceColor, 4, 20))
+        && (!('textColor' in theme) || isValidString(theme.textColor, 4, 20))
+        && (!('borderColor' in theme) || isValidString(theme.borderColor, 4, 20))
+        && (!('cardRadius' in theme) || theme.cardRadius in ['none', 'sm', 'md', 'xl'])
+        && (!('buttonRadius' in theme) || theme.buttonRadius in ['none', 'sm', 'md', 'full'])
+        && (!('logoShape' in theme) || theme.logoShape in ['square', 'rounded', 'circle'])
+        && (!('logoSize' in theme) || theme.logoSize in ['sm', 'md', 'lg'])
+        && (!('gridColumns' in theme) || theme.gridColumns in [1, 2, 3, 4])
+        && (!('heroLayout' in theme) || theme.heroLayout in ['default', 'split', 'banner', 'backdrop', 'none'])
+        && (!('heroAspect' in theme) || theme.heroAspect in ['16:9', '4:3', '1:1', '21:9'])
+        && (!('heroFit' in theme) || theme.heroFit in ['cover', 'contain'])
+        && (!('heroFocal' in theme) || theme.heroFocal in ['center', 'top', 'bottom'])
+        && (!('scrollAnimation' in theme) || theme.scrollAnimation in ['none', 'rise', 'curtain', 'slide', 'zoom']);
+    }
+
+    function isValidSeo(seo) {
+      return seo is map
+        && seo.keys().hasAll(['metaTitle', 'metaDescription', 'faviconText'])
+        && seo.keys().hasOnly(['metaTitle', 'metaDescription', 'faviconText'])
+        && isValidString(seo.metaTitle, 0, 120)
+        && isValidString(seo.metaDescription, 0, 300)
+        && isValidString(seo.faviconText, 0, 8);
+    }
+
+    function isValidProfile(profile) {
+      return profile is map
+        && profile.keys().hasAll(['name', 'role', 'headline', 'bio', 'avatarUrl', 'heroImageUrl', 'location', 'mapQuery', 'whatsappNumber', 'emailPublic', 'socials'])
+        && profile.keys().hasOnly(['name', 'role', 'headline', 'bio', 'logoUrl', 'avatarUrl', 'heroImageUrl', 'heroCaption', 'location', 'mapQuery', 'whatsappNumber', 'emailPublic', 'web3formsAccessKey', 'socials'])
+        && isValidString(profile.name, 1, 100)
+        && isValidString(profile.role, 0, 120)
+        && isValidString(profile.headline, 0, 180)
+        && isValidString(profile.bio, 0, 2000)
+        && (!('logoUrl' in profile) || isValidString(profile.logoUrl, 0, 250000))
+        && isValidString(profile.avatarUrl, 0, 250000)
+        && isValidString(profile.heroImageUrl, 0, 250000)
+        && (!('heroCaption' in profile) || isValidString(profile.heroCaption, 0, 140))
+        && isValidString(profile.location, 0, 120)
+        && isValidString(profile.mapQuery, 0, 200)
+        && isValidString(profile.whatsappNumber, 0, 24)
+        && isValidString(profile.emailPublic, 0, 120)
+        && (!('web3formsAccessKey' in profile) || isValidString(profile.web3formsAccessKey, 0, 64))
+        && profile.socials is list
+        && profile.socials.size() <= 6
+        && (profile.socials.size() == 0 || profile.socials[0] is map);
+    }
+
+    function isValidSite(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'ownerName', 'slug', 'template', 'status', 'plan',
+          'customDomain', 'theme', 'seo', 'profile', 'items', 'testimonials',
+          'pageViews', 'whatsappClicks', 'wordCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'ownerName', 'slug', 'template', 'status', 'plan',
+          'customDomain', 'theme', 'seo', 'profile', 'items', 'customSections', 'testimonials',
+          'pageViews', 'whatsappClicks', 'wordCount', 'createdAt', 'updatedAt'
+        ])
+        && isValidSlug(data.id)
+        && isValidId(data.ownerId)
+        && isValidString(data.ownerName, 1, 100)
+        && isValidSlug(data.slug)
+        && data.id == data.slug
+        && data.template in ['universal', 'jewelry', 'marketer', 'designer', 'agency', 'restaurant', 'coach', 'ecommerce', 'business', 'portfolio']
+        && data.status in ['draft', 'published', 'suspended']
+        && data.plan in ['free', 'pro']
+        && isValidString(data.customDomain, 0, 120)
+        && isValidTheme(data.theme)
+        && isValidSeo(data.seo)
+        && isValidProfile(data.profile)
+        && data.items is list
+        && data.items.size() <= 24
+        && (data.items.size() == 0 || data.items[0] is map)
+        && (!('customSections' in data) || (data.customSections is list && data.customSections.size() <= 12 && (data.customSections.size() == 0 || data.customSections[0] is map)))
+        && data.testimonials is list
+        && data.testimonials.size() <= 10
+        && (data.testimonials.size() == 0 || data.testimonials[0] is map)
+        && data.pageViews is int && data.pageViews >= 0
+        && data.whatsappClicks is int && data.whatsappClicks >= 0
+        && data.wordCount is int && data.wordCount >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEnquiry(data) {
+      return data.keys().hasAll(['siteId', 'senderName', 'senderEmail', 'message', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['siteId', 'senderName', 'senderEmail', 'message', 'status', 'createdAt', 'updatedAt'])
+        && isValidSlug(data.siteId)
+        && isValidString(data.senderName, 1, 100)
+        && isValidString(data.senderEmail, 3, 160)
+        && isValidString(data.message, 5, 2000)
+        && data.status in ['new', 'replied', 'archived']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlatformConfig(data) {
+      return data.keys().hasAll([
+          'footerPrefix', 'anchorVariations', 'targetUrl', 'linkRel',
+          'promoEnabled', 'promoHeadline', 'promoBody', 'promoCtaLabel', 'promoCtaUrl', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'footerPrefix', 'anchorVariations', 'targetUrl', 'linkRel',
+          'promoEnabled', 'promoHeadline', 'promoBody', 'promoCtaLabel', 'promoCtaUrl', 'updatedAt'
+        ])
+        && isValidString(data.footerPrefix, 1, 160)
+        && data.anchorVariations is list
+        && data.anchorVariations.size() >= 1
+        && data.anchorVariations.size() <= 10
+        && data.anchorVariations[0] is string
+        && isValidString(data.targetUrl, 8, 240)
+        && data.linkRel in ['dofollow', 'noopener']
+        && data.promoEnabled is bool
+        && isValidString(data.promoHeadline, 0, 140)
+        && isValidString(data.promoBody, 0, 280)
+        && isValidString(data.promoCtaLabel, 0, 60)
+        && isValidString(data.promoCtaUrl, 0, 240)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminGrant(data) {
+      return data.keys().hasAll(['uid', 'email', 'grantedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'grantedAt'])
+        && isValidId(data.uid)
+        && isValidString(data.email, 3, 160)
+        && data.grantedAt is timestamp;
+    }
+
+    // Users Collection (PII isolated to Owner + Super Admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().role == 'user'
+        && incoming().plan == 'free'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Super Admin moderation / plan upgrade
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'plan', 'role', 'updatedAt'])
+          )
+          // Action 2: Owner profile update (cannot touch role or plan)
+          || (
+            isOwner(userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Multi-tenant Sites Collection
+    match /sites/{siteId} {
+      allow get: if isValidSlug(siteId) && (
+        existing().status == 'published'
+        || (isSignedIn() && existing().ownerId == request.auth.uid)
+        || isAdmin()
+      );
+
+      allow list: if existing().status == 'published'
+        || (isSignedIn() && existing().ownerId == request.auth.uid)
+        || isAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidSlug(siteId)
+        && isValidSite(incoming())
+        && incoming().id == siteId
+        && incoming().ownerId == request.auth.uid
+        && incoming().plan == 'free'
+        && incoming().status in ['draft', 'published']
+        && incoming().customDomain == ''
+        && incoming().pageViews == 0
+        && incoming().whatsappClicks == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidSlug(siteId)
+        && isValidSite(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && (
+          // Action 1: Super Admin moderation (suspend, reactivate, pro upgrade)
+          (
+            isAdmin()
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'ownerName', 'template', 'status', 'plan', 'customDomain', 'theme',
+              'seo', 'profile', 'items', 'customSections', 'testimonials', 'wordCount', 'updatedAt'
+            ])
+          )
+          // Action 2: Owner site editing (cannot un-suspend or self-upgrade plan)
+          || (
+            isVerifiedUser()
+            && existing().ownerId == request.auth.uid
+            && existing().status != 'suspended'
+            && incoming().status in ['draft', 'published']
+            && incoming().plan == existing().plan
+            && (existing().plan == 'pro' || incoming().customDomain == existing().customDomain)
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'ownerName', 'template', 'status', 'customDomain', 'theme',
+              'seo', 'profile', 'items', 'customSections', 'testimonials', 'wordCount', 'updatedAt'
+            ])
+          )
+          // Action 3: Public single-step pageView increment on published site
+          || (
+            existing().status == 'published'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['pageViews'])
+            && incoming().pageViews == existing().pageViews + 1
+          )
+          // Action 4: Public single-step whatsappClicks increment on published site
+          || (
+            existing().status == 'published'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['whatsappClicks'])
+            && incoming().whatsappClicks == existing().whatsappClicks + 1
+          )
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidSlug(siteId)
+        && (existing().ownerId == request.auth.uid || isAdmin());
+
+      // Subcollection: Visitor Enquiries (Master Gate checks parent site)
+      match /enquiries/{enquiryId} {
+        allow get: if isValidSlug(siteId) && isValidId(enquiryId) && (
+          isAdmin()
+          || (isSignedIn() && get(/databases/$(database)/documents/sites/$(siteId)).data.ownerId == request.auth.uid)
+        );
+
+        allow list: if isValidSlug(siteId) && (
+          isAdmin()
+          || (isSignedIn() && get(/databases/$(database)/documents/sites/$(siteId)).data.ownerId == request.auth.uid)
+        );
+
+        allow create: if isValidSlug(siteId)
+          && isValidId(enquiryId)
+          && isValidEnquiry(incoming())
+          && incoming().siteId == siteId
+          && incoming().status == 'new'
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/sites/$(siteId))
+          && get(/databases/$(database)/documents/sites/$(siteId)).data.status == 'published';
+
+        allow update: if isVerifiedUser()
+          && isValidSlug(siteId)
+          && isValidId(enquiryId)
+          && isValidEnquiry(incoming())
+          && incoming().siteId == existing().siteId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (
+              isAdmin()
+              && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+            )
+            || (
+              get(/databases/$(database)/documents/sites/$(siteId)).data.ownerId == request.auth.uid
+              && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+            )
+          );
+
+        allow delete: if isVerifiedUser()
+          && isValidSlug(siteId)
+          && isValidId(enquiryId)
+          && (
+            isAdmin()
+            || get(/databases/$(database)/documents/sites/$(siteId)).data.ownerId == request.auth.uid
+          );
+      }
+    }
+
+    // Global Platform Config (Footer Backlink Engine + Promo Bar)
+    match /platformConfig/{configId} {
+      allow get: if configId == 'global';
+      allow list: if isAdmin();
+
+      allow create: if isAdmin()
+        && configId == 'global'
+        && isValidPlatformConfig(incoming())
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && configId == 'global'
+        && isValidPlatformConfig(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'footerPrefix', 'anchorVariations', 'targetUrl', 'linkRel',
+          'promoEnabled', 'promoHeadline', 'promoBody', 'promoCtaLabel', 'promoCtaUrl', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // Super Admins Allowlist
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin()
+        && isValidId(userId)
+        && isValidAdminGrant(incoming())
+        && incoming().uid == userId
+        && incoming().grantedAt == request.time;
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+  }
+}
